@@ -1,22 +1,17 @@
-import React, { useState } from 'react';
-import { StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
-import * as Haptics from 'expo-haptics';
-import { ThemedView } from './themed-view';
-import { ThemedText } from './themed-text';
+import { useCalculator } from '@/contexts/calculator-context';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
-
-interface Calculation {
-  expression: string;
-  result: string;
-}
+import * as Haptics from 'expo-haptics';
+import React, { useState } from 'react';
+import { Platform, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { ThemedText } from './themed-text';
+import { ThemedView } from './themed-view';
 
 export function Calculator() {
   const [display, setDisplay] = useState('0');
   const [previousValue, setPreviousValue] = useState<number | null>(null);
   const [operation, setOperation] = useState<string | null>(null);
   const [waitingForNewValue, setWaitingForNewValue] = useState(false);
-  const [history, setHistory] = useState<Calculation[]>([]);
+  const { addToHistory } = useCalculator();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
 
@@ -74,7 +69,7 @@ export function Calculator() {
       const result = calculate(previousValue, currentValue, operation);
       const expression = `${previousValue} ${operation} ${currentValue}`;
       
-      setHistory(prev => [{ expression, result: String(result) }, ...prev].slice(0, 10));
+      addToHistory(expression, String(result));
       setDisplay(String(result));
       setPreviousValue(null);
       setOperation(null);
@@ -108,6 +103,7 @@ export function Calculator() {
       setDisplay('0');
     }
   };
+
 
   const Button = ({ 
     label, 
@@ -160,6 +156,11 @@ export function Calculator() {
     <ThemedView style={styles.container}>
       {/* Display Section */}
       <ThemedView style={styles.displayContainer}>
+        {operation && previousValue !== null && (
+          <ThemedText style={styles.expressionText}>
+            {previousValue} {operation}
+          </ThemedText>
+        )}
         <ScrollView 
           horizontal 
           showsHorizontalScrollIndicator={false}
@@ -168,44 +169,7 @@ export function Calculator() {
             {display}
           </ThemedText>
         </ScrollView>
-        {operation && previousValue !== null && (
-          <ThemedText style={styles.expressionText}>
-            {previousValue} {operation}
-          </ThemedText>
-        )}
       </ThemedView>
-
-      {/* History Section */}
-      {history.length > 0 && (
-        <ThemedView style={styles.historyContainer}>
-          <ThemedText type="subtitle" style={styles.historyTitle}>
-            History
-          </ThemedText>
-          <ScrollView 
-            style={styles.historyScroll}
-            showsVerticalScrollIndicator={false}>
-            {history.map((calc, index) => (
-              <TouchableOpacity
-                key={index}
-                style={[
-                  styles.historyItem,
-                  isDark ? styles.historyItemDark : styles.historyItemLight,
-                ]}
-                onPress={() => {
-                  triggerHaptic();
-                  setDisplay(calc.result);
-                  setWaitingForNewValue(true);
-                }}
-                activeOpacity={0.7}>
-                <ThemedText style={styles.historyExpression}>
-                  {calc.expression} =
-                </ThemedText>
-                <ThemedText style={styles.historyResult}>{calc.result}</ThemedText>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </ThemedView>
-      )}
 
       {/* Buttons Grid */}
       <ThemedView style={styles.buttonsContainer}>
@@ -299,61 +263,33 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   displayContainer: {
-    padding: 20,
+    paddingTop: 30,
+    paddingBottom: 30,
+    paddingHorizontal: 20,
+    marginTop: 10,
     marginBottom: 20,
     borderRadius: 20,
-    minHeight: 120,
-    justifyContent: 'flex-end',
+    minHeight: 160,
+    justifyContent: 'center',
+    alignItems: 'flex-end',
   },
   displayScroll: {
-    flexGrow: 1,
-    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    minHeight: 60,
   },
   displayText: {
     fontSize: 48,
     fontWeight: '300',
     textAlign: 'right',
     letterSpacing: 1,
+    lineHeight: 56,
   },
   expressionText: {
-    fontSize: 20,
+    fontSize: 18,
     opacity: 0.6,
     textAlign: 'right',
-    marginTop: 8,
-  },
-  historyContainer: {
-    maxHeight: 150,
-    marginBottom: 20,
-  },
-  historyTitle: {
-    marginBottom: 10,
-    fontSize: 16,
-  },
-  historyScroll: {
-    maxHeight: 120,
-  },
-  historyItem: {
-    padding: 12,
-    borderRadius: 10,
     marginBottom: 8,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  historyItemLight: {
-    backgroundColor: '#f0f0f0',
-  },
-  historyItemDark: {
-    backgroundColor: '#2a2a2a',
-  },
-  historyExpression: {
-    fontSize: 14,
-    opacity: 0.7,
-    flex: 1,
-  },
-  historyResult: {
-    fontSize: 16,
-    fontWeight: '600',
   },
   buttonsContainer: {
     flex: 1,
@@ -362,13 +298,13 @@ const styles = StyleSheet.create({
   buttonRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 12,
-    gap: 12,
+    marginBottom: 10,
+    gap: 10,
   },
   button: {
     flex: 1,
-    height: 75,
-    borderRadius: 20,
+    height: 65,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 2,
@@ -384,7 +320,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#2a2a2a',
   },
   buttonText: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '600',
   },
   numberButton: {},
@@ -395,7 +331,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1e1e1e',
   },
   numberButtonText: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '500',
   },
   operationButton: {},
@@ -407,7 +343,7 @@ const styles = StyleSheet.create({
   },
   operationButtonText: {
     color: '#fff',
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '600',
   },
   clearButton: {},
@@ -419,7 +355,7 @@ const styles = StyleSheet.create({
   },
   clearButtonText: {
     color: '#fff',
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '600',
   },
   deleteButton: {},
@@ -431,7 +367,7 @@ const styles = StyleSheet.create({
   },
   deleteButtonText: {
     color: '#fff',
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '600',
   },
   equalsButton: {},
@@ -446,7 +382,7 @@ const styles = StyleSheet.create({
   },
   equalsButtonText: {
     color: '#fff',
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '600',
   },
   decimalButton: {},
@@ -457,7 +393,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1e1e1e',
   },
   decimalButtonText: {
-    fontSize: 28,
+    fontSize: 26,
     fontWeight: '500',
   },
 });

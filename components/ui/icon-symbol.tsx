@@ -20,6 +20,8 @@ const MAPPING = {
   'chevron.right': 'chevron-right',
   'number.square': 'calculate',
   'calculator': 'calculate',
+  'clock.fill': 'history',
+  'clock': 'history',
 } as IconMapping;
 
 /**
